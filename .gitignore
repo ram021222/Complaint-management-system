@@ -1,0 +1,10 @@
+/complaint-backend/target/
+/complaint-backend/src/main/resources/application.properties
+/complaint-backend/.postman/
+/complaint-backend/postman/environments/
+/complaint-backend/postman/globals/
+.env
+.env.*
+!.env.example
+
+/complaint-backend/postman/

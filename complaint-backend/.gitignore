@@ -1,0 +1,21 @@
+@"
+# Build output
+/complaint-backend/target/
+
+# Private application configuration
+/complaint-backend/src/main/resources/application.properties
+
+# Postman local configuration and credentials
+/complaint-backend/.postman/
+/complaint-backend/postman/environments/
+/complaint-backend/postman/globals/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE files
+.idea/
+.vscode/
+"@ | Set-Content .gitignore
