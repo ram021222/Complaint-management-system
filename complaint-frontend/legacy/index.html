@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Complaint Management System</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">C</span> Complaint Management</div>
+    <div id="user-actions" class="hidden"><strong id="welcome"></strong> <button id="logout" class="secondary">Logout</button></div>
+  </header>
+
+  <main class="container">
+    <section id="auth-view" class="auth-wrap hidden">
+      <div class="card">
+        <h1>Welcome</h1>
+        <div class="tabs">
+          <button id="login-tab" class="active">Login</button>
+          <button id="register-tab">Register</button>
+        </div>
+        <form id="login-form">
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" required>
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" required>
+          <button class="primary" type="submit">Login</button>
+        </form>
+        <form id="register-form" class="hidden">
+          <label for="register-name">Name</label>
+          <input id="register-name" required>
+          <label for="register-email">Email</label>
+          <input id="register-email" type="email" required>
+          <label for="register-password">Password</label>
+          <input id="register-password" type="password" minlength="6" required>
+          <button class="primary" type="submit">Create account</button>
+        </form>
+        <p id="auth-error" class="error"></p>
+      </div>
+    </section>
+
+    <section id="dashboard-view" class="hidden">
+      <div id="user-section" class="grid">
+        <aside id="complaint-form-card" class="card">
+          <h2>Raise complaint</h2>
+          <form id="complaint-form">
+            <label for="title">Title</label>
+            <input id="title" maxlength="150" required>
+            <label for="category">Category</label>
+            <input id="category" maxlength="80" required>
+            <label for="description">Description</label>
+            <textarea id="description" maxlength="2000" required></textarea>
+            <button class="primary" type="submit">Submit complaint</button>
+          </form>
+        </aside>
+        <section><h2>My complaints</h2><div id="user-list" class="list"></div></section>
+      </div>
+      <section id="support-section" class="hidden">
+        <h2>All complaints</h2>
+        <div id="support-list" class="list"></div>
+      </section>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
