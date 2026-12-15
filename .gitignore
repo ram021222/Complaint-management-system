@@ -8,3 +8,11 @@
 !.env.example
 
 /complaint-backend/postman/
+node_modules/
+dist/
+*.log
+.idea/
+.vscode/
+*.tmp
+*.temp
+*.swp

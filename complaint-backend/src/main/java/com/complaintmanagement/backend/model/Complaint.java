@@ -17,8 +17,10 @@ public class Complaint {
     private String userEmail;
     private ComplaintStatus status;
     private String supportNote;
+    private String handledBy;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime closedAt;
 
     public Complaint() {}
 
@@ -46,9 +48,15 @@ public class Complaint {
     public String getSupportNote() { return supportNote; }
     public void setSupportNote(String supportNote) { this.supportNote = supportNote; }
 
+    public String getHandledBy() { return handledBy; }
+    public void setHandledBy(String handledBy) { this.handledBy = handledBy; }
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public LocalDateTime getClosedAt() { return closedAt; }
+    public void setClosedAt(LocalDateTime closedAt) { this.closedAt = closedAt; }
 }

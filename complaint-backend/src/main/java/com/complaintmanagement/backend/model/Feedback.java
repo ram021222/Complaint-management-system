@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 @Document(collection = "feedback")
 public class Feedback {
 
+    public static final String COMPLAINT_ID_UNIQUE_INDEX = "complaint_id_unique";
+
     @Id
     private String id;
     private String complaintId;

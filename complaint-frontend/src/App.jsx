@@ -18,9 +18,10 @@ function App() {
   }));
 
   function signIn(result) {
-    localStorage.setItem("cms_token", result.token);
-    localStorage.setItem("cms_user", JSON.stringify(result));
-    setSession({ token: result.token, user: result });
+    const { token, ...user } = result;
+    localStorage.setItem("cms_token", token);
+    localStorage.setItem("cms_user", JSON.stringify(user));
+    setSession({ token, user });
   }
 
   function signOut() {
@@ -64,6 +65,7 @@ function Auth({ onAuthenticated }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     setError("");
     setBusy(true);
     const form = new FormData(event.currentTarget);
@@ -91,7 +93,7 @@ function Auth({ onAuthenticated }) {
             <Field label="Name" name="name" autoComplete="name" maxLength={80} required />
           )}
           <Field label="Email" name="email" type="email" autoComplete="email" required />
-          <Field label="Password" name="password" type="password" autoComplete={tab === "login" ? "current-password" : "new-password"} minLength={tab === "register" ? 8 : undefined} maxLength={tab === "register" ? 72 : undefined} required />
+          <Field label="Password" name="password" type="password" autoComplete={tab === "login" ? "current-password" : "new-password"} minLength={tab === "register" ? 8 : undefined} maxLength={72} required />
           <button className="primary" type="submit" disabled={busy}>{busy ? "Please wait..." : tab === "login" ? "Login" : "Create account"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
@@ -113,10 +115,13 @@ function Dashboard({ session }) {
   const support = session.user.role === "SUPPORT";
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const refresh = useCallback(async () => {
     setError("");
+    setRefreshing(true);
     try {
       const { data: list } = await api.get(support ? "/api/complaints" : "/api/complaints/my");
       setComplaints(list);
@@ -124,16 +129,26 @@ function Dashboard({ session }) {
       setError(requestError.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [session.token, support]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
+  async function handleComplaintCreated() {
+    setSuccess("");
+    await refresh();
+    setSuccess("Complaint submitted successfully.");
+  }
+
   return support ? (
     <section>
       <div className="page-heading">
         <div><p className="eyebrow">SUPPORT WORKSPACE</p><h1>All complaints</h1></div>
-        <span className="count">{complaints.length} total</span>
+        <div className="heading-meta">
+          {refreshing && <span className="refreshing" role="status">Refreshing...</span>}
+          <span className="count">{complaints.length} total</span>
+        </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {loading ? <p>Loading complaints...</p> : complaints.length
@@ -146,13 +161,17 @@ function Dashboard({ session }) {
     <div className="grid">
       <aside className="card">
         <h2>Raise complaint</h2>
-        <ComplaintForm onCreated={refresh} />
+        <ComplaintForm onCreated={handleComplaintCreated} />
       </aside>
       <section>
         <div className="page-heading">
           <div><p className="eyebrow">YOUR ACCOUNT</p><h1>My complaints</h1></div>
-          <span className="count">{complaints.length} total</span>
+          <div className="heading-meta">
+            {refreshing && <span className="refreshing" role="status">Refreshing...</span>}
+            <span className="count">{complaints.length} total</span>
+          </div>
         </div>
+        {success && <p className="success" role="status">{success}</p>}
         {error && <p className="error" role="alert">{error}</p>}
         {loading ? <p>Loading complaints...</p> : complaints.length
           ? <div className="list">{complaints.map(complaint => (
@@ -170,6 +189,7 @@ function ComplaintForm({ onCreated }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     const formElement = event.currentTarget;
@@ -190,7 +210,7 @@ function ComplaintForm({ onCreated }) {
       <Field label="Title" name="title" maxLength={150} required />
       <Field label="Category" name="category" maxLength={80} required />
       <label className="field">Description
-        <textarea name="description" maxLength={2000} required />
+        <textarea name="description" maxLength={5000} required />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" type="submit" disabled={busy}>{busy ? "Submitting..." : "Submit complaint"}</button>
@@ -202,17 +222,63 @@ function ComplaintCard({ complaint, support, onChanged }) {
   const [status, setStatus] = useState(complaint.status);
   const [supportNote, setSupportNote] = useState(complaint.supportNote || "");
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [details, setDetails] = useState(null);
+  const [detailsError, setDetailsError] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
   const created = complaint.createdAt ? new Date(complaint.createdAt).toLocaleString() : "";
 
   async function updateStatus(event) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
+    setSuccess("");
     try {
       await api.put(`/api/complaints/${complaint.id}/status`, { status, supportNote });
       await onChanged();
+      setSuccess("Complaint status updated.");
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleDetails() {
+    if (detailsOpen) {
+      setDetailsOpen(false);
+      return;
+    }
+
+    setDetailsOpen(true);
+    if (details) return;
+
+    setDetailsLoading(true);
+    setDetailsError("");
+    try {
+      const { data } = await api.get(`/api/complaints/${complaint.id}`);
+      setDetails(data);
+    } catch (requestError) {
+      setDetailsError(requestError.message);
+    } finally {
+      setDetailsLoading(false);
+    }
+  }
+
+  async function reopenComplaint() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const { data } = await api.put(`/api/complaints/${complaint.id}/reopen`);
+      setDetails(data);
+      await onChanged();
+      setSuccess("Complaint reopened successfully.");
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -242,14 +308,52 @@ function ComplaintCard({ complaint, support, onChanged }) {
           </label>
           <button className="secondary" type="submit" disabled={busy}>{busy ? "Saving..." : "Update status"}</button>
         </form>
-      ) : complaint.status === "CLOSED" && (
-        feedbackOpen
-          ? <FeedbackForm complaintId={complaint.id} onDone={() => setFeedbackOpen(false)} />
-          : <button className="secondary feedback-trigger" onClick={() => setFeedbackOpen(true)}>Submit feedback</button>
+      ) : (
+        <>
+          <div className="actions complaint-actions">
+            <button className="secondary" type="button" onClick={toggleDetails} aria-expanded={detailsOpen}>
+              {detailsOpen ? "Hide details" : "View details"}
+            </button>
+            {(complaint.status === "RESOLVED" || complaint.status === "CLOSED") && (
+              <button className="secondary" type="button" onClick={reopenComplaint} disabled={busy}>
+                {busy ? "Reopening..." : "Reopen complaint"}
+              </button>
+            )}
+          </div>
+          {detailsOpen && (
+            <div className="detail-panel">
+              {detailsLoading && <p role="status">Loading complaint details...</p>}
+              {detailsError && <p className="error" role="alert">{detailsError}</p>}
+              {details && (
+                <dl className="detail-grid">
+                  <div><dt>Last updated</dt><dd>{formatDateTime(details.updatedAt)}</dd></div>
+                  <div><dt>Closed</dt><dd>{formatDateTime(details.closedAt)}</dd></div>
+                  <div className="detail-note"><dt>Support note</dt><dd>{details.supportNote || "No support note."}</dd></div>
+                </dl>
+              )}
+            </div>
+          )}
+          {complaint.status === "CLOSED" && (
+            feedbackOpen
+              ? <FeedbackForm
+                  complaintId={complaint.id}
+                  onDone={() => {
+                    setFeedbackOpen(false);
+                    setSuccess("Feedback submitted successfully.");
+                  }}
+                />
+              : <button className="secondary feedback-trigger" type="button" onClick={() => { setError(""); setSuccess(""); setFeedbackOpen(true); }}>Submit feedback</button>
+          )}
+        </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
+      {success && <p className="success" role="status">{success}</p>}
     </article>
   );
+}
+
+function formatDateTime(value) {
+  return value ? new Date(value).toLocaleString() : "Not available";
 }
 
 function FeedbackForm({ complaintId, onDone }) {
@@ -258,6 +362,7 @@ function FeedbackForm({ complaintId, onDone }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     const form = new FormData(event.currentTarget);

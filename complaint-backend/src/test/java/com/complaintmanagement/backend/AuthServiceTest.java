@@ -39,4 +39,17 @@ class AuthServiceTest {
         verify(users).save(argThat(user -> user.getRole() == UserRole.USER
             && "hashed-password".equals(user.getPasswordHash())));
     }
+
+    @Test
+    void concurrentDuplicateRegistrationReturnsConflict() {
+        when(users.existsByEmail("person@example.com")).thenReturn(false);
+        when(encoder.encode("password123")).thenReturn("hashed-password");
+        when(users.save(any(User.class))).thenThrow(new org.springframework.dao.DuplicateKeyException("duplicate email"));
+
+        org.springframework.web.server.ResponseStatusException error =
+            assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> service.register(new RegisterRequest("Person", "Person@Example.com", "password123")));
+
+        assertEquals(409, error.getStatusCode().value());
+    }
 }

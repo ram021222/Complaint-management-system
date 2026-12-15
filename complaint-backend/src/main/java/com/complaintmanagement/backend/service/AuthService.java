@@ -4,6 +4,7 @@ import com.complaintmanagement.backend.dto.*;
 import com.complaintmanagement.backend.model.*;
 import com.complaintmanagement.backend.repository.UserRepository;
 import com.complaintmanagement.backend.security.JwtService;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,11 @@ public class AuthService {
         user.setPasswordHash(encoder.encode(request.password()));
         user.setRole(UserRole.USER);
         user.setCreatedAt(LocalDateTime.now()); user.setUpdatedAt(LocalDateTime.now());
-        users.save(user);
+        try {
+            users.save(user);
+        } catch (DuplicateKeyException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered", exception);
+        }
         return tokenResponse(user);
     }
 
