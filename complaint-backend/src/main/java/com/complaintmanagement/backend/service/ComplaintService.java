@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ComplaintService {
@@ -34,15 +35,24 @@ public class ComplaintService {
     public List<Complaint> all() { return complaints.findAll(); }
 
     public Complaint getMine(String email, String id) {
+        User user = user(email);
         Complaint c = get(id);
-        if (!c.getUserEmail().equalsIgnoreCase(email))
+        if (!Objects.equals(c.getUserId(), user.getId()))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot access this complaint");
         return c;
     }
 
-    public Complaint update(String id, UpdateComplaintRequest req) {
+    public Complaint update(String supportEmail, String id, UpdateComplaintRequest req) {
+        User support = user(supportEmail);
+        if (support.getRole() != UserRole.SUPPORT)
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only support users can update complaints");
         Complaint c = get(id);
-        c.setStatus(req.status()); c.setSupportNote(req.supportNote()); c.setUpdatedAt(LocalDateTime.now());
+        LocalDateTime now = LocalDateTime.now();
+        c.setStatus(req.status());
+        c.setSupportNote(req.supportNote());
+        c.setHandledBy(support.getId());
+        c.setUpdatedAt(now);
+        c.setClosedAt(req.status() == ComplaintStatus.CLOSED ? now : null);
         return complaints.save(c);
     }
 
@@ -51,6 +61,7 @@ public class ComplaintService {
         if (c.getStatus() != ComplaintStatus.RESOLVED && c.getStatus() != ComplaintStatus.CLOSED)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only resolved or closed complaints can be reopened");
         c.setStatus(ComplaintStatus.REOPENED); c.setUpdatedAt(LocalDateTime.now());
+        c.setClosedAt(null);
         return complaints.save(c);
     }
 

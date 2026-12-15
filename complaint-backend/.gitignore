@@ -1,14 +1,13 @@
-@"
 # Build output
-/complaint-backend/target/
+/target/
 
 # Private application configuration
-/complaint-backend/src/main/resources/application.properties
+/src/main/resources/application.properties
 
 # Postman local configuration and credentials
-/complaint-backend/.postman/
-/complaint-backend/postman/environments/
-/complaint-backend/postman/globals/
+/.postman/
+/postman/environments/
+/postman/globals/
 
 # Environment files
 .env
@@ -18,4 +17,9 @@
 # IDE files
 .idea/
 .vscode/
-"@ | Set-Content .gitignore
+
+# Local logs and temporary files
+*.log
+*.tmp
+*.temp
+*.swp

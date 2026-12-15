@@ -17,7 +17,9 @@ import org.springframework.web.context.WebApplicationContext;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
 
 @SpringBootTest
 class SecurityAuthorizationTest {
@@ -28,7 +30,9 @@ class SecurityAuthorizationTest {
     @DynamicPropertySource
     static void configureJwtSecret(DynamicPropertyRegistry registry) {
         registry.add("app.jwt.secret", TestJwtSecret::value);
+        registry.add("spring.mongodb.uri", () -> "mongodb://127.0.0.1:27017/complaint_management");
         registry.add("app.mongodb.feedback-unique-index-enabled", () -> false);
+        registry.add("app.mongodb.user-email-unique-index-enabled", () -> false);
     }
 
     @BeforeEach
@@ -69,9 +73,34 @@ class SecurityAuthorizationTest {
     void corsAllowsConfiguredLocalFrontendOrigin() throws Exception {
         mockMvc.perform(options("/api/complaints/my")
                 .header(HttpHeaders.ORIGIN, "http://localhost:5173")
-                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization,Content-Type"))
             .andExpect(status().isOk())
-            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"));
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"))
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, containsString("PATCH")))
+            .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, containsString("Authorization")))
+            .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS));
+    }
+
+    @Test
+    void swaggerUiAndOpenApiDocumentArePublicAndDescribeJwtSecurity() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("/api/auth/register")))
+            .andExpect(content().string(containsString("/api/auth/login")))
+            .andExpect(content().string(containsString("/api/complaints")))
+            .andExpect(content().string(containsString("/api/complaints/my")))
+            .andExpect(content().string(containsString("/api/complaints/{id}")))
+            .andExpect(content().string(containsString("/api/complaints/{id}/reopen")))
+            .andExpect(content().string(containsString("/api/complaints/{id}/status")))
+            .andExpect(content().string(containsString("/api/feedback/{complaintId}")))
+            .andExpect(content().string(containsString("bearerAuth")));
+
+        mockMvc.perform(get("/swagger-ui/index.html"))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/swagger-ui.html"))
+            .andExpect(status().is3xxRedirection());
     }
 
     private String bearerToken(UserRole role) {
