@@ -5,6 +5,8 @@ import com.complaintmanagement.backend.model.*;
 import com.complaintmanagement.backend.repository.ComplaintRepository;
 import com.complaintmanagement.backend.repository.UserRepository;
 import com.complaintmanagement.backend.service.ComplaintService;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Query;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.Optional;
@@ -14,7 +16,8 @@ import static org.mockito.Mockito.*;
 class ComplaintServiceTest {
     private final ComplaintRepository complaints = mock(ComplaintRepository.class);
     private final UserRepository users = mock(UserRepository.class);
-    private final ComplaintService service = new ComplaintService(complaints, users);
+    private final MongoTemplate mongoTemplate = mock(MongoTemplate.class);
+    private final ComplaintService service = new ComplaintService(complaints, users, mongoTemplate);
 
     @Test
     void reopeningClosedComplaintClearsClosedAt() {
@@ -49,6 +52,40 @@ class ComplaintServiceTest {
         assertEquals(support.getId(), updated.getHandledBy());
         assertNotNull(updated.getUpdatedAt());
         assertNotNull(updated.getClosedAt());
+    }
+
+    @Test
+    void closedHistoryRejectsUnsafePageSizeAndSort() {
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> service.closedHistory("", "", "", "ALL", "", "", "CLOSED_DESC", 0, 101));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> service.closedHistory("", "", "", "ALL", "", "", "UNSAFE", 0, 10));
+    }
+
+    @Test
+    void closedHistoryRejectsInvalidCustomDateRange() {
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> service.closedHistory("", "", "", "CUSTOM", "2026-12-20", "2026-12-10", "CLOSED_DESC", 0, 10));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> service.closedHistory("", "", "", "CUSTOM", "", "", "CLOSED_DESC", 0, 10));
+    }
+
+    @Test
+    void closedHistorySupportsFiltersPaginationAndCount() {
+        when(mongoTemplate.count(any(Query.class), eq(Complaint.class))).thenReturn(1L);
+        Complaint complaint = complaint(user("owner-id", "owner@example.test", UserRole.USER), ComplaintStatus.CLOSED);
+        complaint.setClosedAt(Instant.now());
+        when(mongoTemplate.find(any(Query.class), eq(Complaint.class))).thenReturn(java.util.List.of(complaint));
+
+        var page = service.closedHistory(
+            "broken", "Maintenance", "owner@example.test", "30_DAYS",
+            "", "", "UPDATED_DESC", 1, 25);
+
+        assertEquals(1, page.content().size());
+        assertEquals(1, page.page());
+        assertEquals(25, page.size());
+        assertEquals(1L, page.totalElements());
+        assertEquals(1, page.totalPages());
     }
 
     private User user(String id, String email, UserRole role) {
