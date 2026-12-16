@@ -2,6 +2,20 @@ import { useCallback, useEffect, useState } from "react";
 import api from "./services/api.js";
 
 const STATUSES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED", "REOPENED"];
+const CATEGORY_OPTIONS = [
+  "Internet / Wi-Fi",
+  "Electricity",
+  "Water Supply",
+  "Hostel / Accommodation",
+  "Food / Canteen",
+  "Classroom / Infrastructure",
+  "Transport",
+  "Fees / Accounts",
+  "Academic / Faculty",
+  "Maintenance",
+  "Security",
+  "Other"
+];
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
   day: "2-digit",
@@ -124,6 +138,18 @@ function Field({ label, name, ...props }) {
 function Dashboard({ session }) {
   const support = session.user.role === "SUPPORT";
   const [complaints, setComplaints] = useState([]);
+  const [historyFilters, setHistoryFilters] = useState({
+    search: "",
+    category: "",
+    submitter: "",
+    closureRange: "ALL",
+    from: "",
+    to: "",
+    sort: "CLOSED_DESC",
+    page: 0,
+    size: 10
+  });
+  const [historyMeta, setHistoryMeta] = useState({ totalElements: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -133,15 +159,27 @@ function Dashboard({ session }) {
     setError("");
     setRefreshing(true);
     try {
-      const { data: list } = await api.get(support ? "/api/complaints" : "/api/complaints/my");
-      setComplaints(list);
+      if (support) {
+        const { data: page } = await api.get("/api/complaints/history/closed", {
+          params: historyFilters
+        });
+        setComplaints(page.content);
+        setHistoryMeta({
+          totalElements: page.totalElements,
+          totalPages: page.totalPages
+        });
+      } else {
+        const { data: list } = await api.get("/api/complaints/my");
+        setComplaints(list);
+        setHistoryMeta({ totalElements: list.length, totalPages: 1 });
+      }
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [session.token, support]);
+  }, [session.token, support, historyFilters]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -154,18 +192,47 @@ function Dashboard({ session }) {
   return support ? (
     <section>
       <div className="page-heading">
-        <div><p className="eyebrow">SUPPORT WORKSPACE</p><h1>All complaints</h1></div>
+        <div><p className="eyebrow">SUPPORT WORKSPACE</p><h1>Closed complaint history</h1></div>
         <div className="heading-meta">
           {refreshing && <span className="refreshing" role="status">Refreshing...</span>}
-          <span className="count">{complaints.length} total</span>
+          <span className="count">{historyMeta.totalElements} results</span>
         </div>
       </div>
+      <SupportHistoryFilters
+        filters={historyFilters}
+        onChange={next => setHistoryFilters({ ...next, page: 0 })}
+        onClear={() => setHistoryFilters({
+          search: "", category: "", submitter: "", closureRange: "ALL",
+          from: "", to: "", sort: "CLOSED_DESC", page: 0, size: 10
+        })}
+      />
       {error && <p className="error" role="alert">{error}</p>}
       {loading ? <p>Loading complaints...</p> : complaints.length
         ? <div className="list">{complaints.map(complaint => (
           <ComplaintCard key={complaint.id} complaint={complaint} support onChanged={refresh} />
         ))}</div>
-        : <EmptyState message="No complaints found." />}
+        : <EmptyState message="No closed complaints match the selected filters." />}
+      {historyMeta.totalPages > 0 && (
+        <div className="pagination" aria-label="Complaint history pagination">
+          <button
+            className="secondary"
+            type="button"
+            disabled={historyFilters.page === 0 || refreshing}
+            onClick={() => setHistoryFilters({ ...historyFilters, page: historyFilters.page - 1 })}
+          >
+            Previous
+          </button>
+          <span>Page {historyFilters.page + 1} of {historyMeta.totalPages}</span>
+          <button
+            className="secondary"
+            type="button"
+            disabled={historyFilters.page + 1 >= historyMeta.totalPages || refreshing}
+            onClick={() => setHistoryFilters({ ...historyFilters, page: historyFilters.page + 1 })}
+          >
+            Next
+          </button>
+        </div>
+      )}
     </section>
   ) : (
     <div className="grid">
@@ -224,6 +291,98 @@ function ComplaintForm({ onCreated }) {
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary" type="submit" disabled={busy}>{busy ? "Submitting..." : "Submit complaint"}</button>
+    </form>
+  );
+}
+
+function SupportHistoryFilters({ filters, onChange, onClear }) {
+  const [draft, setDraft] = useState(filters);
+
+  useEffect(() => setDraft(filters), [filters]);
+
+  function update(field, value) {
+    setDraft(current => ({ ...current, [field]: value }));
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    onChange(draft);
+  }
+
+  return (
+    <form className="history-filters" onSubmit={submit}>
+      <label className="field">Search
+        <input
+          value={draft.search}
+          onChange={event => update("search", event.target.value)}
+          placeholder="Title, complaint ID"
+          maxLength={150}
+        />
+      </label>
+      <label className="field">Submitter email
+        <input
+          type="text"
+          value={draft.submitter}
+          onChange={event => update("submitter", event.target.value)}
+          placeholder="Submitter email"
+          maxLength={254}
+        />
+      </label>
+      <label className="field">Category
+        <input
+          list="category-options"
+          value={draft.category}
+          onChange={event => update("category", event.target.value)}
+          placeholder="All categories"
+          maxLength={80}
+        />
+        <datalist id="category-options">
+          {CATEGORY_OPTIONS.map(category => <option key={category} value={category} />)}
+          <option value="__OTHER__">Other and custom categories</option>
+        </datalist>
+      </label>
+      <label className="field">Closure date
+        <select value={draft.closureRange} onChange={event => update("closureRange", event.target.value)}>
+          <option value="ALL">All dates</option>
+          <option value="TODAY">Today</option>
+          <option value="7_DAYS">Last 7 days</option>
+          <option value="30_DAYS">Last 30 days</option>
+          <option value="CUSTOM">Custom range</option>
+        </select>
+      </label>
+      {draft.closureRange === "CUSTOM" && (
+        <>
+          <label className="field">From
+            <input type="date" value={draft.from} onChange={event => update("from", event.target.value)} />
+          </label>
+          <label className="field">To
+            <input type="date" value={draft.to} onChange={event => update("to", event.target.value)} />
+          </label>
+        </>
+      )}
+      <label className="field">Sort
+        <select value={draft.sort} onChange={event => update("sort", event.target.value)}>
+          <option value="CLOSED_DESC">Newest closed first</option>
+          <option value="CLOSED_ASC">Oldest closed first</option>
+          <option value="UPDATED_DESC">Recently updated first</option>
+          <option value="UPDATED_ASC">Oldest updated first</option>
+        </select>
+      </label>
+      <label className="field">Per page
+        <select value={draft.size} onChange={event => update("size", Number(event.target.value))}>
+          {[10, 25, 50, 100].map(size => <option key={size} value={size}>{size}</option>)}
+        </select>
+      </label>
+      <div className="history-actions">
+        <button className="primary compact" type="submit">Apply filters</button>
+        <button className="secondary" type="button" onClick={() => {
+          setDraft({
+            search: "", category: "", submitter: "", closureRange: "ALL",
+            from: "", to: "", sort: "CLOSED_DESC", page: 0, size: 10
+          });
+          onClear();
+        }}>Clear filters</button>
+      </div>
     </form>
   );
 }
@@ -303,7 +462,11 @@ function ComplaintCard({ complaint, support, onChanged }) {
         <span className={`status ${complaint.status}`}>{complaint.status}</span>
       </div>
       <p className="description">{complaint.description}</p>
-      <small>{complaint.category || "General"}{created ? ` · ${created}` : ""}{support && complaint.userEmail ? ` · ${complaint.userEmail}` : ""}</small>
+      <small>
+        {complaint.category || "General"}{created ? ` · ${created}` : ""}
+        {support && complaint.closedAt ? ` · Closed ${formatDateTime(complaint.closedAt)}` : ""}
+        {support && complaint.userEmail ? ` · ${complaint.userEmail}` : ""}
+      </small>
       {complaint.supportNote && <p className="support-note"><strong>Support note:</strong> {complaint.supportNote}</p>}
 
       {support ? (

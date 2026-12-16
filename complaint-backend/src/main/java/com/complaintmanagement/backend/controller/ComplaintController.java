@@ -78,6 +78,23 @@ public class ComplaintController {
     })
     public List<Complaint> all() { return service.all(); }
 
+    @GetMapping("/history/closed")
+    @PreAuthorize("hasRole('SUPPORT')")
+    @Operation(summary = "List closed complaint history", description = "SUPPORT only. Supports search, filtering, sorting, and pagination.")
+    public ComplaintPageResponse closedHistory(
+        @RequestParam(defaultValue = "") String search,
+        @RequestParam(defaultValue = "") String category,
+        @RequestParam(defaultValue = "") String submitter,
+        @RequestParam(defaultValue = "ALL") String closureRange,
+        @RequestParam(defaultValue = "") String from,
+        @RequestParam(defaultValue = "") String to,
+        @RequestParam(defaultValue = "CLOSED_DESC") String sort,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size
+    ) {
+        return service.closedHistory(search, category, submitter, closureRange, from, to, sort, page, size);
+    }
+
     @PutMapping("/{id}/status")
     @PreAuthorize("hasRole('SUPPORT')")
     @Operation(summary = "Update complaint status", description = "SUPPORT only. Updates status and support note.")
