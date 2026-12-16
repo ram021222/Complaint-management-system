@@ -6,7 +6,7 @@ import com.complaintmanagement.backend.repository.ComplaintRepository;
 import com.complaintmanagement.backend.repository.UserRepository;
 import com.complaintmanagement.backend.service.ComplaintService;
 import org.junit.jupiter.api.Test;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -20,7 +20,7 @@ class ComplaintServiceTest {
     void reopeningClosedComplaintClearsClosedAt() {
         User owner = user("owner-id", "owner@example.com", UserRole.USER);
         Complaint complaint = complaint(owner, ComplaintStatus.CLOSED);
-        complaint.setClosedAt(LocalDateTime.now());
+        complaint.setClosedAt(Instant.now());
         when(complaints.findById("complaint-id")).thenReturn(Optional.of(complaint));
         when(users.findByEmail(owner.getEmail())).thenReturn(Optional.of(owner));
         when(complaints.save(any(Complaint.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -29,6 +29,7 @@ class ComplaintServiceTest {
 
         assertEquals(ComplaintStatus.REOPENED, reopened.getStatus());
         assertNull(reopened.getClosedAt());
+        assertNotNull(reopened.getUpdatedAt());
     }
 
     @Test
@@ -46,6 +47,7 @@ class ComplaintServiceTest {
         assertEquals(ComplaintStatus.CLOSED, updated.getStatus());
         assertEquals("Issue resolved", updated.getSupportNote());
         assertEquals(support.getId(), updated.getHandledBy());
+        assertNotNull(updated.getUpdatedAt());
         assertNotNull(updated.getClosedAt());
     }
 
