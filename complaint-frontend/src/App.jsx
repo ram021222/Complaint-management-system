@@ -2,6 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import api from "./services/api.js";
 
 const STATUSES = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED", "REOPENED"];
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23"
+});
 
 function storedUser() {
   try {
@@ -229,7 +239,7 @@ function ComplaintCard({ complaint, support, onChanged }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
-  const created = complaint.createdAt ? new Date(complaint.createdAt).toLocaleString() : "";
+  const created = complaint.createdAt ? formatDateTime(complaint.createdAt) : "";
 
   async function updateStatus(event) {
     event.preventDefault();
@@ -354,7 +364,9 @@ function ComplaintCard({ complaint, support, onChanged }) {
 }
 
 function formatDateTime(value) {
-  return value ? new Date(value).toLocaleString() : "Not available";
+  if (!value) return "Not available";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not available" : DATE_TIME_FORMATTER.format(date);
 }
 
 function FeedbackForm({ complaintId, onSubmitted, onCancel }) {
