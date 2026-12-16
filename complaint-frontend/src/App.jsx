@@ -337,10 +337,11 @@ function ComplaintCard({ complaint, support, onChanged }) {
             feedbackOpen
               ? <FeedbackForm
                   complaintId={complaint.id}
-                  onDone={() => {
+                  onSubmitted={() => {
                     setFeedbackOpen(false);
                     setSuccess("Feedback submitted successfully.");
                   }}
+                  onCancel={() => setFeedbackOpen(false)}
                 />
               : <button className="secondary feedback-trigger" type="button" onClick={() => { setError(""); setSuccess(""); setFeedbackOpen(true); }}>Submit feedback</button>
           )}
@@ -356,7 +357,7 @@ function formatDateTime(value) {
   return value ? new Date(value).toLocaleString() : "Not available";
 }
 
-function FeedbackForm({ complaintId, onDone }) {
+function FeedbackForm({ complaintId, onSubmitted, onCancel }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -370,7 +371,7 @@ function FeedbackForm({ complaintId, onDone }) {
     values.rating = Number(values.rating);
     try {
       await api.post(`/api/feedback/${complaintId}`, values);
-      onDone();
+      onSubmitted();
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -391,7 +392,7 @@ function FeedbackForm({ complaintId, onDone }) {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="actions">
         <button className="primary compact" type="submit" disabled={busy}>{busy ? "Submitting..." : "Send feedback"}</button>
-        <button className="secondary" type="button" onClick={onDone}>Cancel</button>
+        <button className="secondary" type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );

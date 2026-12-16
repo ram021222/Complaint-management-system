@@ -1,12 +1,18 @@
 import axios from "axios";
 
+const DEFAULT_PRODUCTION_API_BASE_URL = "https://complaint-management-system-yh8c.onrender.com";
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
+  || (import.meta.env.PROD ? DEFAULT_PRODUCTION_API_BASE_URL : "");
+
 const api = axios.create({
-  baseURL: (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "")
+  baseURL: apiBaseUrl.replace(/\/$/, "")
 });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("cms_token");
-  if (token) {
+  const isPublicAuthRequest = config.url === "/api/auth/login"
+    || config.url === "/api/auth/register";
+  if (token && !isPublicAuthRequest) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
