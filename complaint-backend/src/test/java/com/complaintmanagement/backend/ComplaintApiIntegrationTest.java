@@ -159,8 +159,13 @@ class ComplaintApiIntegrationTest {
             .andExpect(jsonPath("$.status").value("OPEN"))
             .andExpect(jsonPath("$.userEmail").value(email))
             .andReturn();
-        String complaintId = read(created).path("id").asText();
+        JsonNode createdBody = read(created);
+        String complaintId = createdBody.path("id").asText();
+        String createdAt = createdBody.path("createdAt").asText();
         assertFalse(complaintId.isBlank());
+        assertTrue(createdAt.endsWith("Z"));
+        Instant.parse(createdAt);
+        assertEquals(createdAt, createdBody.path("updatedAt").asText());
 
         MvcResult list = mockMvc.perform(get("/api/complaints/my")
                 .header(HttpHeaders.AUTHORIZATION, bearer(token)))
@@ -288,25 +293,38 @@ class ComplaintApiIntegrationTest {
                 .content(json(Map.of("status", "IN_PROGRESS", "supportNote", "Assigned"))))
             .andExpect(status().isForbidden());
 
-        mockMvc.perform(put("/api/complaints/{id}/status", complaintId)
+        MvcResult inProgress = mockMvc.perform(put("/api/complaints/{id}/status", complaintId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(supportToken))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("status", "IN_PROGRESS", "supportNote", "Assigned"))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+            .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
+            .andReturn();
+        assertTrue(read(inProgress).path("updatedAt").asText().endsWith("Z"));
 
-        mockMvc.perform(put("/api/complaints/{id}/status", complaintId)
+        MvcResult closed = mockMvc.perform(put("/api/complaints/{id}/status", complaintId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(supportToken))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("status", "CLOSED", "supportNote", "Resolved"))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("CLOSED"));
+            .andExpect(jsonPath("$.status").value("CLOSED"))
+            .andReturn();
+        JsonNode closedBody = read(closed);
+        String closedAt = closedBody.path("closedAt").asText();
+        assertTrue(closedBody.path("updatedAt").asText().endsWith("Z"));
+        assertTrue(closedAt.endsWith("Z"));
+        Instant.parse(closedAt);
+        assertEquals(closedAt, closedBody.path("updatedAt").asText());
         assertNotNull(complaintsById.get(complaintId).getClosedAt());
 
-        mockMvc.perform(put("/api/complaints/{id}/reopen", complaintId)
+        MvcResult reopened = mockMvc.perform(put("/api/complaints/{id}/reopen", complaintId)
                 .header(HttpHeaders.AUTHORIZATION, bearer(ownerToken)))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("REOPENED"));
+            .andExpect(jsonPath("$.status").value("REOPENED"))
+            .andReturn();
+        JsonNode reopenedBody = read(reopened);
+        assertTrue(reopenedBody.path("updatedAt").asText().endsWith("Z"));
+        assertTrue(reopenedBody.path("closedAt").isNull());
         assertEquals(ComplaintStatus.REOPENED, complaintsById.get(complaintId).getStatus());
         assertNull(complaintsById.get(complaintId).getClosedAt());
 

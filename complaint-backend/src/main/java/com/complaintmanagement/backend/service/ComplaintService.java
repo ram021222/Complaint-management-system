@@ -6,7 +6,7 @@ import com.complaintmanagement.backend.repository.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -23,7 +23,8 @@ public class ComplaintService {
         Complaint c = new Complaint();
         c.setTitle(req.title()); c.setDescription(req.description()); c.setCategory(req.category());
         c.setUserId(user.getId()); c.setUserEmail(user.getEmail());
-        c.setStatus(ComplaintStatus.OPEN); c.setCreatedAt(LocalDateTime.now()); c.setUpdatedAt(LocalDateTime.now());
+        Instant now = Instant.now();
+        c.setStatus(ComplaintStatus.OPEN); c.setCreatedAt(now); c.setUpdatedAt(now);
         return complaints.save(c);
     }
 
@@ -47,7 +48,7 @@ public class ComplaintService {
         if (support.getRole() != UserRole.SUPPORT)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only support users can update complaints");
         Complaint c = get(id);
-        LocalDateTime now = LocalDateTime.now();
+        Instant now = Instant.now();
         c.setStatus(req.status());
         c.setSupportNote(req.supportNote());
         c.setHandledBy(support.getId());
@@ -60,7 +61,7 @@ public class ComplaintService {
         Complaint c = getMine(email, id);
         if (c.getStatus() != ComplaintStatus.RESOLVED && c.getStatus() != ComplaintStatus.CLOSED)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only resolved or closed complaints can be reopened");
-        c.setStatus(ComplaintStatus.REOPENED); c.setUpdatedAt(LocalDateTime.now());
+        c.setStatus(ComplaintStatus.REOPENED); c.setUpdatedAt(Instant.now());
         c.setClosedAt(null);
         return complaints.save(c);
     }
