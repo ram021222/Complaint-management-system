@@ -56,6 +56,13 @@ public class ComplaintController {
     })
     public Complaint getMine(Authentication auth, @PathVariable String id) { return service.getMine(auth.getName(), id); }
 
+    @GetMapping("/{id}/support")
+    @PreAuthorize("hasRole('SUPPORT')")
+    @Operation(summary = "Get complaint for support", description = "SUPPORT only.")
+    public Complaint getForSupport(Authentication auth, @PathVariable String id) {
+        return service.getForSupport(auth.getName(), id);
+    }
+
     @PutMapping("/{id}/reopen")
     @PreAuthorize("hasRole('USER')")
     @Operation(summary = "Reopen a complaint", description = "USER owner only. Only RESOLVED or CLOSED complaints can be reopened.")
@@ -77,6 +84,14 @@ public class ComplaintController {
         @ApiResponse(responseCode = "403", description = "Caller does not have the SUPPORT role.")
     })
     public List<Complaint> all() { return service.all(); }
+
+    @GetMapping("/support/active")
+    @PreAuthorize("hasRole('SUPPORT')")
+    @Operation(summary = "List active complaints", description = "SUPPORT only. Returns paginated complaints not yet closed.")
+    public ComplaintPageResponse active(@RequestParam(defaultValue = "0") int page,
+                                        @RequestParam(defaultValue = "25") int size) {
+        return service.activeComplaints(page, size);
+    }
 
     @GetMapping("/history/closed")
     @PreAuthorize("hasRole('SUPPORT')")
