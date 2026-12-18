@@ -70,6 +70,23 @@ class SecurityAuthorizationTest {
     }
 
     @Test
+    void closedHistoryAndSupportNotificationsRequireSupportRole() throws Exception {
+        mockMvc.perform(get("/api/complaints/history/closed"))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/support/notifications"))
+            .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/complaints/history/closed")
+                .header(HttpHeaders.AUTHORIZATION, bearerToken(UserRole.USER)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/support/notifications/unread-count")
+                .header(HttpHeaders.AUTHORIZATION, bearerToken(UserRole.USER)))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/complaints/support/active")
+                .header(HttpHeaders.AUTHORIZATION, bearerToken(UserRole.USER)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
     void corsAllowsConfiguredLocalFrontendOrigin() throws Exception {
         mockMvc.perform(options("/api/complaints/my")
                 .header(HttpHeaders.ORIGIN, "http://localhost:5173")
