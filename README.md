@@ -88,6 +88,16 @@ For a separately hosted frontend, set `VITE_API_BASE_URL` to the backend origin 
 
 The backend also exposes `PUT /api/complaints/{id}/reopen` for the owning USER, but reopening is not part of the FSD-15 requirements. The endpoint only allows complaints in `RESOLVED` or `CLOSED` status to be reopened; the frontend intentionally has no reopen button.
 
+**Complaint Management System – Live Deployment**
+
+**Frontend:** https://complaint-management-system-pearl.vercel.app/
+
+**Backend API:** https://complaint-management-system-yh8c.onrender.com
+
+**Swagger API Documentation:** https://complaint-management-system-yh8c.onrender.com/swagger-ui/index.html
+
+**Technologies:** React, Vite, Spring Boot, Java, MongoDB Atlas, JWT Authentication, Vercel and Render.
+
 ## Build
 
 - Backend: `cd complaint-backend` then `mvnw.cmd test` (Windows) or `./mvnw test` (macOS/Linux).
