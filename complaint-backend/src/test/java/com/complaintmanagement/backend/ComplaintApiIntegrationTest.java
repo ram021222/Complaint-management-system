@@ -8,7 +8,9 @@ import com.complaintmanagement.backend.model.UserRole;
 import com.complaintmanagement.backend.repository.ComplaintRepository;
 import com.complaintmanagement.backend.repository.FeedbackRepository;
 import com.complaintmanagement.backend.repository.UserRepository;
+import com.complaintmanagement.backend.repository.SupportNotificationRepository;
 import com.complaintmanagement.backend.security.JwtService;
+import com.complaintmanagement.backend.service.SupportNotificationService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Jwts;
@@ -64,6 +66,8 @@ class ComplaintApiIntegrationTest {
     @MockitoBean private UserRepository users;
     @MockitoBean private ComplaintRepository complaints;
     @MockitoBean private FeedbackRepository feedbacks;
+    @MockitoBean private SupportNotificationRepository supportNotifications;
+    @MockitoBean private SupportNotificationService supportNotificationService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, User> usersByEmail = new HashMap<>();
@@ -189,6 +193,11 @@ class ComplaintApiIntegrationTest {
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("name", "Invalid", "email", "not-an-email", "password", newPassword()))))
+            .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(Map.of("name", "Weak", "email", newEmail(), "password", "Password123"))))
             .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/auth/login")
@@ -344,6 +353,7 @@ class ComplaintApiIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("REOPENED"));
     }
+
 
     @Test
     void complaintAndFeedbackValidationAndFeedbackUniquenessAreEnforced() throws Exception {

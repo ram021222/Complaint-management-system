@@ -1,6 +1,7 @@
 
 package com.complaintmanagement.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.Instant;
@@ -20,7 +21,9 @@ public class Complaint {
     private String handledBy;
     private Instant createdAt;
     private Instant updatedAt;
+    private Instant statusSince;
     private Instant closedAt;
+    private boolean notificationPending;
 
     public Complaint() {}
 
@@ -57,6 +60,13 @@ public class Complaint {
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
 
+    public Instant getStatusSince() { return statusSince; }
+    public void setStatusSince(Instant statusSince) { this.statusSince = statusSince; }
+
     public Instant getClosedAt() { return closedAt; }
     public void setClosedAt(Instant closedAt) { this.closedAt = closedAt; }
+
+    @JsonIgnore
+    public boolean isNotificationPending() { return notificationPending; }
+    public void setNotificationPending(boolean notificationPending) { this.notificationPending = notificationPending; }
 }
