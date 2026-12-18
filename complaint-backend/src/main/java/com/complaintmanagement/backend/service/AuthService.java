@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 @Service
@@ -23,6 +24,8 @@ public class AuthService {
     }
 
     public Map<String,Object> register(RegisterRequest request) {
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password exceeds the supported length");
         String email = request.email().trim().toLowerCase();
         if (users.existsByEmail(email)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         User user = new User();
@@ -39,6 +42,8 @@ public class AuthService {
     }
 
     public Map<String,Object> login(LoginRequest request) {
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72)
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         User user = users.findByEmail(request.email().trim().toLowerCase())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
         if (!encoder.matches(request.password(), user.getPasswordHash()))
